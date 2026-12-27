@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Syne", "Plus Jakarta Sans", system-ui, sans-serif;
+  --font-serif: "Instrument Serif", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, sans-serif;
+
+  --color-cream: #FAF8F5;
+  --color-sand: #F2EFE9;
+  --color-ink: #141413;
+  --color-muted: #57534E;
+  --color-violet: #6D28D9;
+  --color-violet-bright: #7C3AED;
+  --color-cobalt: #2563EB;
+  --color-lime: #A3E635;
+  --color-lime-soft: #ECFCCB;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    font-family: var(--font-sans);
+    background-color: #FAF8F5;
+    color: #141413;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    letter-spacing: -0.03em;
+  }
+
+  .font-editorial {
+    font-family: var(--font-serif);
+    font-style: italic;
+  }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(20, 20, 19, 0.16);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(20, 20, 19, 0.28);
+}
+
+/* Editorial grain subtle texture */
+.bg-paper-dots {
+  background-image: radial-gradient(rgba(20, 20, 19, 0.06) 1px, transparent 1px);
+  background-size: 24px 24px;
+}

@@ -1,0 +1,281 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum ProfileVisibility {
+  PUBLIC
+  CONNECTIONS
+  EVENTS_ONLY
+}
+
+enum ConnectionStatus {
+  PENDING
+  ACCEPTED
+  DECLINED
+}
+
+enum EventVisibility {
+  PUBLIC
+  COMMUNITY
+  CONNECTIONS
+}
+
+enum EventStatus {
+  ACTIVE
+  CANCELLED
+  FLAGGED
+}
+
+enum ConversationType {
+  DIRECT
+  GROUP
+  EVENT
+}
+
+enum ReportStatus {
+  OPEN
+  REVIEWED
+  DISMISSED
+  ACTION_TAKEN
+}
+
+model User {
+  id                     String            @id @default(cuid())
+  email                  String            @unique
+  passwordHash           String
+  name                   String
+  avatarUrl              String?
+  age                    Int?
+  city                   String            @default("Bengaluru")
+  neighborhood           String?
+  bio                    String?
+  interests              String[]
+  preferredActivities    String[]
+  socialPreference       String            @default("Small groups (4-8)")
+  isEmailVerified        Boolean           @default(false)
+  emailVerificationToken String?
+  isPhoneVerified        Boolean           @default(false)
+  phoneLast4             String?
+  resetToken             String?
+  resetTokenExp          DateTime?
+  role                   UserRole          @default(USER)
+  profileVisibility      ProfileVisibility @default(PUBLIC)
+  showOnlineStatus       Boolean           @default(true)
+  locationPrivacy        String            @default("NEIGHBORHOOD")
+  isSuspended            Boolean           @default(false)
+  onboardingCompleted    Boolean           @default(false)
+  createdAt              DateTime          @default(now())
+  updatedAt              DateTime          @updatedAt
+
+  sentConnections     Connection[]              @relation("SentConnections")
+  receivedConnections Connection[]              @relation("ReceivedConnections")
+  hostedEvents        Event[]                   @relation("HostedEvents")
+  eventAttendances    EventAttendee[]
+  createdCommunities  Community[]               @relation("CreatedCommunities")
+  communityMembers    CommunityMember[]
+  communityPosts      CommunityPost[]
+  conversations       ConversationParticipant[]
+  messages            Message[]
+  notifications       Notification[]
+  reportsFiled        Report[]                  @relation("Reporter")
+  reportsReceived     Report[]                  @relation("ReportedUser")
+  blocksInitiated     Block[]                   @relation("Blocker")
+  blocksReceived      Block[]                   @relation("Blocked")
+}
+
+model Connection {
+  id          String           @id @default(cuid())
+  requesterId String
+  addresseeId String
+  status      ConnectionStatus @default(PENDING)
+  note        String?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  requester User @relation("SentConnections", fields: [requesterId], references: [id], onDelete: Cascade)
+  addressee User @relation("ReceivedConnections", fields: [addresseeId], references: [id], onDelete: Cascade)
+
+  @@unique([requesterId, addresseeId])
+}
+
+model Community {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  category    String
+  description String
+  coverImage  String
+  city        String
+  isPublic    Boolean  @default(true)
+  creatorId   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  creator      User              @relation("CreatedCommunities", fields: [creatorId], references: [id])
+  members      CommunityMember[]
+  posts        CommunityPost[]
+  events       Event[]
+  conversation Conversation?
+}
+
+model CommunityMember {
+  id          String   @id @default(cuid())
+  communityId String
+  userId      String
+  role        String   @default("MEMBER")
+  joinedAt    DateTime @default(now())
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([communityId, userId])
+}
+
+model CommunityPost {
+  id          String   @id @default(cuid())
+  communityId String
+  authorId    String
+  content     String
+  imageUrl    String?
+  createdAt   DateTime @default(now())
+
+  community Community @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+}
+
+model Event {
+  id              String          @id @default(cuid())
+  title           String
+  slug            String          @unique
+  description     String
+  category        String
+  coverImage      String
+  venueName       String
+  neighborhood    String
+  city            String
+  latitude        Float
+  longitude       Float
+  startTime       DateTime
+  endTime         DateTime?
+  maxParticipants Int             @default(20)
+  isPaid          Boolean         @default(false)
+  priceInr        Int             @default(0)
+  visibility      EventVisibility @default(PUBLIC)
+  status          EventStatus     @default(ACTIVE)
+  hostId          String
+  communityId     String?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+
+  host         User            @relation("HostedEvents", fields: [hostId], references: [id])
+  community    Community?      @relation(fields: [communityId], references: [id])
+  attendees    EventAttendee[]
+  conversation Conversation?
+  reports      Report[]
+}
+
+model EventAttendee {
+  id            String   @id @default(cuid())
+  eventId       String
+  userId        String
+  status        String   @default("GOING")
+  paymentStatus String   @default("NONE")
+  paymentId     String?
+  joinedAt      DateTime @default(now())
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([eventId, userId])
+}
+
+model Conversation {
+  id          String           @id @default(cuid())
+  type        ConversationType
+  title       String?
+  eventId     String?          @unique
+  communityId String?          @unique
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  event        Event?                    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  community    Community?                @relation(fields: [communityId], references: [id], onDelete: Cascade)
+  participants ConversationParticipant[]
+  messages     Message[]
+}
+
+model ConversationParticipant {
+  id             String   @id @default(cuid())
+  conversationId String
+  userId         String
+  lastReadAt     DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([conversationId, userId])
+}
+
+model Message {
+  id             String   @id @default(cuid())
+  conversationId String
+  senderId       String
+  content        String
+  attachmentUrl  String?
+  createdAt      DateTime @default(now())
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User         @relation(fields: [senderId], references: [id], onDelete: Cascade)
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  link      String?
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model Report {
+  id           String       @id @default(cuid())
+  reporterId   String
+  targetUserId String?
+  targetEventId String?
+  reason       String
+  details      String?
+  status       ReportStatus @default(OPEN)
+  adminNote    String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  reporter    User   @relation("Reporter", fields: [reporterId], references: [id])
+  targetUser  User?  @relation("ReportedUser", fields: [targetUserId], references: [id])
+  targetEvent Event? @relation(fields: [targetEventId], references: [id])
+}
+
+model Block {
+  id        String   @id @default(cuid())
+  blockerId String
+  blockedId String
+  createdAt DateTime @default(now())
+
+  blocker User @relation("Blocker", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("Blocked", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@unique([blockerId, blockedId])
+}
